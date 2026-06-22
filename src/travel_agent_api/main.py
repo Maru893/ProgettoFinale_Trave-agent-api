@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from travel_agent_api.config import settings
 from travel_agent_api.routes import chat_router
 
 
@@ -11,15 +12,9 @@ app = FastAPI(
 )
 
 
-origins = [
-    "http://127.0.0.1:8000",
-    "http://localhost:8000",
-]
-
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=settings.FRONTEND_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -37,6 +32,7 @@ app.include_router(
 def root():
     return {
         "message": "Travel Agent API attiva",
+        "mode": settings.API_MODE,
         "docs": "http://127.0.0.1:8080/docs",
     }
 
@@ -45,4 +41,5 @@ def root():
 def health_check():
     return {
         "status": "ok",
+        "mode": settings.API_MODE,
     }

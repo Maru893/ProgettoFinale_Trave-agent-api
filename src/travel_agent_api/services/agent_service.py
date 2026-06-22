@@ -9,6 +9,7 @@ from travel_agent_api.tools.chain_historical_expert import chain_historical_expe
 from travel_agent_api.tools.chain_travel_plan import chain_travel_plan
 from travel_agent_api.tools.flights_finder import flights_finder
 from travel_agent_api.tools.hotels_finder import hotels_finder
+from travel_agent_api.config import settings
 
 
 load_dotenv()
@@ -60,7 +61,7 @@ class Agent:
         print("*" * 80)
 
         self.current_datetime = datetime.now()
-        self.api_mode = os.getenv("API_MODE", "test").lower()
+        self.api_mode = settings.API_MODE
 
         self.tools = [
             chain_historical_expert,
@@ -72,7 +73,7 @@ class Agent:
         self.agent_executor = None
 
         if self.api_mode == "prod":
-            self.model = ChatOpenAI(model_name="gpt-4o")
+            self.model = ChatOpenAI(model_name=settings.MODEL_NAME)
             self.agent_executor = create_react_agent(self.model, self.tools)
         else:
             self.model = None
@@ -88,22 +89,22 @@ class Agent:
             return self.run_test_mode(messages)
 
         system_prompt = f"""
-Sei un travel planner.
-Il tuo compito è aiutare l'utente a organizzare viaggi.
+            Sei un travel planner.
+            Il tuo compito è aiutare l'utente a organizzare viaggi.
 
-La data di oggi è {self.current_datetime}.
+            La data di oggi è {self.current_datetime}.
 
-Puoi usare questi tool:
-- chain_historical_expert per informazioni storiche e culturali
-- flights_finder per cercare voli
-- hotels_finder per cercare hotel
-- chain_travel_plan per creare itinerari
+            Puoi usare questi tool:
+            - chain_historical_expert per informazioni storiche e culturali
+            - flights_finder per cercare voli
+            - hotels_finder per cercare hotel
+            - chain_travel_plan per creare itinerari
 
-Rispondi in italiano.
-Usa un tono chiaro, utile e amichevole.
-Aggiungi emoji solo quando migliorano la leggibilità.
+            Rispondi in italiano.
+            Usa un tono chiaro, utile e amichevole.
+            Aggiungi emoji solo quando migliorano la leggibilità.
 
-Usa questi formati come riferimento.
+            Usa questi formati come riferimento.
 
 {FLIGHTS_OUTPUT}
 
