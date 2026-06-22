@@ -1,6 +1,8 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from travel_agent_api.services.agent_service import Agent
+
 
 router = APIRouter()
 
@@ -27,13 +29,11 @@ def chat_completion(request: ChatCompletionRequest):
     print("*" * 80)
     print("chat_completion")
     print("*" * 80)
-    print("Messaggi ricevuti:", request.messages)
+    print("request messages:", request.messages)
 
-    return [
-        *request.messages,
-        {
-            "type": "ai",
-            "role": "assistant",
-            "content": "Risposta di test: il router FastAPI funziona correttamente.",
-        },
-    ]
+    agent = Agent()
+    response = agent.run(messages=request.messages)
+
+    print("response:", response)
+
+    return response
