@@ -53,5 +53,8 @@ def flights_finder(params: FlightsInput) -> dict | str:
         search = GoogleSearch(search_params)
         return search.get_dict()
 
+        print("SerAPI flights result", results)
+        return results
+
     except Exception as error:
         return str(error)

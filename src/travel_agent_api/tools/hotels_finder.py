@@ -53,6 +53,8 @@ def hotels_finder(params: HotelsInput) -> dict | list | str:
         search = GoogleSearch(search_params)
         results = search.get_dict()
 
+
+        print("SerpApi hotels result:", results)
         return results.get("properties", results)
 
     except Exception as error:
