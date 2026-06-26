@@ -1,13 +1,10 @@
-import os
 from typing import Optional
 
-from dotenv import load_dotenv
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 from serpapi import GoogleSearch
 
-
-load_dotenv()
+from travel_agent_api.config import settings
 
 
 class HotelsInput(BaseModel):
@@ -34,46 +31,12 @@ def hotels_finder(params: HotelsInput) -> dict | list | str:
     print("*" * 80)
     print("params:", params)
 
-    api_mode = os.getenv("API_MODE", "test").lower()
-
-    if api_mode == "test":
-        return {
-            "mode": "test",
-            "message": "Ricerca hotel simulata.",
-            "destination": params.q,
-            "check_in_date": params.check_in_date,
-            "check_out_date": params.check_out_date,
-            "guests": {
-                "adults": params.adults,
-                "children": params.children,
-            },
-            "hotel_class": params.hotel_class,
-            "hotels": [
-                {
-                    "name": "Hotel Demo Centro",
-                    "stars": params.hotel_class,
-                    "price_per_night": "€120",
-                    "rating": 4.5,
-                    "description": "Hotel centrale vicino alle principali attrazioni.",
-                },
-                {
-                    "name": "Travel Comfort Hotel",
-                    "stars": params.hotel_class,
-                    "price_per_night": "€95",
-                    "rating": 4.2,
-                    "description": "Soluzione comoda per viaggi culturali e soggiorni brevi.",
-                },
-            ],
-        }
-
-    serpapi_key = os.getenv("SERPAPI_API_KEY")
-
-    if not serpapi_key:
+    if not settings.SERPAPI_API_KEY:
         return "SERPAPI_API_KEY non configurata nel file .env."
 
     try:
         search_params = {
-            "api_key": serpapi_key,
+            "api_key": settings.SERPAPI_API_KEY,
             "engine": "google_hotels",
             "hl": "it",
             "gl": "it",

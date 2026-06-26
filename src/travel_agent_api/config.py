@@ -7,7 +7,7 @@ load_dotenv()
 
 
 class Settings:
-    API_MODE = os.getenv("API_MODE", "test").lower()
+    API_MODE = os.getenv("API_MODE", "prod").lower()
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     SERPAPI_API_KEY = os.getenv("SERPAPI_API_KEY", "")
     MODEL_NAME = os.getenv("MODEL_NAME", "gpt-4o")

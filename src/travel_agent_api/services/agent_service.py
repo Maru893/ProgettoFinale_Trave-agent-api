@@ -1,18 +1,13 @@
-import os
 from datetime import datetime
 
-from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from langgraph.prebuilt import create_react_agent
 
+from travel_agent_api.config import settings
 from travel_agent_api.tools.chain_historical_expert import chain_historical_expert
 from travel_agent_api.tools.chain_travel_plan import chain_travel_plan
 from travel_agent_api.tools.flights_finder import flights_finder
 from travel_agent_api.tools.hotels_finder import hotels_finder
-from travel_agent_api.config import settings
-
-
-load_dotenv()
 
 
 FLIGHTS_OUTPUT = """
@@ -61,50 +56,47 @@ class Agent:
         print("*" * 80)
 
         self.current_datetime = datetime.now()
-        self.api_mode = settings.API_MODE
 
+        if not settings.OPENAI_API_KEY:
+            raise ValueError("OPENAI_API_KEY non configurata nel file .env")
+
+        self.model = ChatOpenAI(model_name=settings.MODEL_NAME)
         self.tools = [
             chain_historical_expert,
             flights_finder,
             hotels_finder,
             chain_travel_plan,
         ]
-
-        self.agent_executor = None
-
-        if self.api_mode == "prod":
-            self.model = ChatOpenAI(model_name=settings.MODEL_NAME)
-            self.agent_executor = create_react_agent(self.model, self.tools)
-        else:
-            self.model = None
+        self.agent_executor = create_react_agent(self.model, self.tools)
 
     def run(self, messages: list):
         print("*" * 80)
         print("Agent.run")
         print("*" * 80)
-        print("api_mode:", self.api_mode)
         print("messages:", messages)
 
-        if self.api_mode == "test":
-            return self.run_test_mode(messages)
-
         system_prompt = f"""
-            Sei un travel planner.
-            Il tuo compito è aiutare l'utente a organizzare viaggi.
+Sei un travel planner.
+Il tuo compito è aiutare l'utente a organizzare viaggi.
 
-            La data di oggi è {self.current_datetime}.
+La data di oggi è {self.current_datetime}.
 
-            Puoi usare questi tool:
-            - chain_historical_expert per informazioni storiche e culturali
-            - flights_finder per cercare voli
-            - hotels_finder per cercare hotel
-            - chain_travel_plan per creare itinerari
+Puoi usare questi tool:
+- chain_historical_expert per informazioni storiche e culturali
+- flights_finder per cercare voli
+- hotels_finder per cercare hotel
+- chain_travel_plan per creare itinerari
 
-            Rispondi in italiano.
-            Usa un tono chiaro, utile e amichevole.
-            Aggiungi emoji solo quando migliorano la leggibilità.
+Quando l'utente chiede voli, usa flights_finder.
+Quando l'utente chiede hotel, usa hotels_finder.
+Quando l'utente chiede un itinerario, usa chain_travel_plan.
+Quando l'utente chiede informazioni storiche o culturali, usa chain_historical_expert.
 
-            Usa questi formati come riferimento.
+Rispondi in italiano.
+Usa un tono chiaro, utile e amichevole.
+Aggiungi emoji solo quando migliorano la leggibilità.
+
+Usa questi formati come riferimento.
 
 {FLIGHTS_OUTPUT}
 
@@ -118,7 +110,7 @@ class Agent:
                 "role": "system",
                 "content": system_prompt,
             },
-            *messages,
+            *self.normalize_messages(messages),
         ]
 
         response = self.agent_executor.invoke(
@@ -127,71 +119,57 @@ class Agent:
             }
         )
 
-        return response["messages"][1:]
+        return self.serialize_messages(response["messages"])
 
-    def run_test_mode(self, messages: list):
-        last_message = self.get_last_user_message(messages)
-        content = last_message.lower()
+    def normalize_messages(self, messages: list) -> list:
+        normalized_messages = []
 
-        if "volo" in content or "voli" in content:
-            assistant_message = {
-                "type": "ai",
-                "role": "assistant",
-                "content": (
-                    "✈️ Modalità test: ho riconosciuto una richiesta sui voli. "
-                    "In produzione userei il tool flights_finder per cercare voli reali."
-                ),
-            }
-        elif "hotel" in content or "albergo" in content:
-            assistant_message = {
-                "type": "ai",
-                "role": "assistant",
-                "content": (
-                    "🏨 Modalità test: ho riconosciuto una richiesta sugli hotel. "
-                    "In produzione userei il tool hotels_finder per cercare strutture reali."
-                ),
-            }
-        elif "storia" in content or "storico" in content or "cultura" in content:
-            assistant_message = {
-                "type": "ai",
-                "role": "assistant",
-                "content": (
-                    "🏛️ Modalità test: ho riconosciuto una richiesta storica o culturale. "
-                    "In produzione userei il tool chain_historical_expert."
-                ),
-            }
-        elif "itinerario" in content or "piano" in content or "organizzare" in content or "viaggio" in content:
-            assistant_message = {
-                "type": "ai",
-                "role": "assistant",
-                "content": (
-                    "🗺️ Modalità test: ho riconosciuto una richiesta di pianificazione viaggio. "
-                    "In produzione userei il tool chain_travel_plan per creare un itinerario."
-                ),
-            }
-        else:
-            assistant_message = {
-                "type": "ai",
-                "role": "assistant",
-                "content": (
-                    "Ciao! Sono il Travel Agent in modalità test. "
-                    "Posso aiutarti con voli, hotel, itinerari e informazioni culturali."
-                ),
-            }
-
-        return [
-            *messages,
-            assistant_message,
-        ]
-
-    def get_last_user_message(self, messages: list) -> str:
-        if not messages:
-            return ""
-
-        for message in reversed(messages):
+        for message in messages:
             role = message.get("role") or message.get("type")
+            content = message.get("content", "")
 
-            if role in ["user", "human"]:
-                return message.get("content", "")
+            if role == "human":
+                role = "user"
 
-        return ""
+            if role == "ai":
+                role = "assistant"
+
+            if role in ["user", "assistant"]:
+                normalized_messages.append(
+                    {
+                        "role": role,
+                        "content": content,
+                    }
+                )
+
+        return normalized_messages
+
+    def serialize_messages(self, messages: list) -> list:
+        serialized_messages = []
+
+        for message in messages:
+            message_type = getattr(message, "type", None)
+            content = getattr(message, "content", "")
+
+            if message_type == "system":
+                continue
+
+            if message_type == "human":
+                serialized_messages.append(
+                    {
+                        "type": "human",
+                        "role": "user",
+                        "content": content,
+                    }
+                )
+
+            if message_type == "ai" and content:
+                serialized_messages.append(
+                    {
+                        "type": "ai",
+                        "role": "assistant",
+                        "content": content,
+                    }
+                )
+
+        return serialized_messages

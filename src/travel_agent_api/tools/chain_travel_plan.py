@@ -50,7 +50,7 @@ def chain_travel_plan(params: TravelPlanInput) -> dict:
     print("*" * 80)
     print("params:", params)
 
-    api_mode = os.getenv("API_MODE", "test").lower()
+    api_mode = os.getenv("API_MODE", "prod").lower()
 
     if api_mode == "test":
         return {

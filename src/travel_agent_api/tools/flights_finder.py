@@ -1,13 +1,10 @@
-import os
 from typing import Optional
 
-from dotenv import load_dotenv
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 from serpapi import GoogleSearch
 
-
-load_dotenv()
+from travel_agent_api.config import settings
 
 
 class FlightsInput(BaseModel):
@@ -34,36 +31,12 @@ def flights_finder(params: FlightsInput) -> dict | str:
     print("*" * 80)
     print("params:", params)
 
-    api_mode = os.getenv("API_MODE", "test").lower()
-
-    if api_mode == "test":
-        return {
-            "mode": "test",
-            "message": "Ricerca voli simulata.",
-            "best_flight": {
-                "departure_airport": params.departure_airport,
-                "arrival_airport": params.arrival_airport,
-                "outbound_date": params.outbound_date,
-                "return_date": params.return_date,
-                "airline": "Demo Air",
-                "price": "€180",
-                "duration": "1h 45m",
-                "stops": 0,
-            },
-            "passengers": {
-                "adults": params.adults,
-                "children": params.children,
-            },
-        }
-
-    serpapi_key = os.getenv("SERPAPI_API_KEY")
-
-    if not serpapi_key:
+    if not settings.SERPAPI_API_KEY:
         return "SERPAPI_API_KEY non configurata nel file .env."
 
     try:
         search_params = {
-            "api_key": serpapi_key,
+            "api_key": settings.SERPAPI_API_KEY,
             "engine": "google_flights",
             "hl": "it",
             "gl": "it",

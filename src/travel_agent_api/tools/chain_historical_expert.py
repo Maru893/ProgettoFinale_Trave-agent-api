@@ -1,12 +1,8 @@
-import os
-
-from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
 
-
-load_dotenv()
+from travel_agent_api.config import settings
 
 
 @tool
@@ -20,26 +16,17 @@ def chain_historical_expert(input_text: str) -> str:
     print("*" * 80)
     print("input_text:", input_text)
 
-    api_mode = os.getenv("API_MODE", "test").lower()
-
-    if api_mode == "test":
-        return (
-            "Modalità test attiva. "
-            "Questo è un esempio di risposta storica generata senza chiamare OpenAI. "
-            f"Argomento richiesto: {input_text}"
-        )
-
-    model = ChatOpenAI(model_name="gpt-4o")
+    model = ChatOpenAI(model_name=settings.MODEL_NAME)
 
     system_prompt = """
-Sei un esperto storico e culturale.
-Il tuo compito è fornire informazioni utili, chiare e accurate sulle destinazioni di viaggio.
-Rispondi in italiano.
-Usa un tono semplice, amichevole e professionale.
-Aggiungi emoji solo quando rendono la risposta più leggibile.
-"""
+        Sei un esperto storico e culturale.
+        Il tuo compito è fornire informazioni utili, chiare e accurate sulle destinazioni di viaggio.
+        Rispondi in italiano.
+        Usa un tono semplice, amichevole e professionale.
+        Aggiungi emoji solo quando rendono la risposta più leggibile.
+        """
 
-    prompt = ChatPromptTemplate(
+    prompt = ChatPromptTemplate.from_messages(
         [
             ("system", "{system_prompt}"),
             ("user", "{input_text}"),
